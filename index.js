@@ -21,8 +21,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const name = 'dsh-git-bash'
-/** 只硬依赖 tools；workingDirectory 是可选服务，用 ctx.get 探测。 */
-export const inject = ['tools']
+/** workingDirectory 必须列进 inject：否则 apply 早于服务注册，ctx.get 拿到 undefined 后
+ *  整个会话都回退到 Host 的 process.cwd()（dsh 命令启动目录），而非会话工作区。 */
+export const inject = ['tools', 'workingDirectory']
 
 export const SCHEMA_SPECIFIER = '@deepseek-ai/schemastery'
 
@@ -346,7 +347,6 @@ export function apply(ctx, config) {
   const cfg = resolveConfig(config)
   // 一次解析即可：配置变化会让本插件重载，apply 会带着新配置重跑。
   const configuredBash = resolveBashPath(cfg.gitBashPath)
-  const workingDirectory = typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined
 
   const definition = {
     name: 'bash',
@@ -419,18 +419,21 @@ export function apply(ctx, config) {
         workdir = requestedWorkdir
       } else if (cfg.defaultWorkdir) {
         workdir = cfg.defaultWorkdir
-      } else if (workingDirectory && exec && exec.agent) {
+      } else if (exec && exec.agent) {
         try {
-          workdir = await workingDirectory.ensure(exec.agent, exec.signal)
-        } catch {
-          workdir = ''
+          workdir = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+        } catch (error) {
+          return {
+            output: `无法解析会话工作目录：${message(error)}`,
+            exitCode: -1,
+            truncated: false,
+          }
         }
-      }
-      if (!workdir) {
-        try {
-          workdir = process.cwd()
-        } catch {
-          workdir = ''
+      } else {
+        return {
+          output: 'bash 需要 agent 会话来解析工作目录',
+          exitCode: -1,
+          truncated: false,
         }
       }
 

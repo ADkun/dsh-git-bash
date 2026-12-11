@@ -1,0 +1,6 @@
+#dk-tok:v1
+# 这是 dk 自校验索引（整行 hash 自校验），请勿手改：改卡用 dk put / dk_put，修坏行用 dk check --fix。
+cordis.patch.yml@2d76908c: F:bundle 注册补丁：向 Cordis 插入 dsh-git-bash 插件条目及默认配置 | R:code:index.js,code:package.json | A:- | S:- #2ef69457
+index.js@03a60787: F:注册 bash 工具，调用本机 Git Bash 执行命令；inject tools 与 workingDirectory，工作目录按显式 workdir > defaultWorkdir > 会话工作区依次解析，失败明确报错不静默降级 | R:code:lib/client.js,code:package.json,code:cordis.patch.yml,code:README.md | A:export name/inject/SCHEMA_SPECIFIER/config/schema/apply(ctx,config); tool 'bash' {command, workdir?, timeoutMs?} -> {output, exitCode, truncated} | S:inject 必须含 workingDirectory，否则 apply 早于服务注册会缓存 undefined 导致回退 Host 目录；工作目录解析不可回退 process.cwd()——ensure 失败或无 agent 时必须返回明确失败，否则静默用错目录；改 index.js 需重启 DSH Web Host 重新求值 ES 模块 #45769f0d
+lib/client.js@a4583b43: F:Web 客户端设置页：Git Bash 路径、默认工作目录、超时、输出上限、登录 shell 的可视化配置 | R:code:locale/en.json,code:locale/zh.json,code:package.json | A:- | S:- #0e5930dc
+package.json@70550259: F:包清单与 dsh 部署声明：导出 index.js/client/locale，声明 bundle patch 与 web client inject | R:code:index.js,code:lib/client.js,code:cordis.patch.yml | A:- | S:- #11c2e047
